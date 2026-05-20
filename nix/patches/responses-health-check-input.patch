@@ -1,0 +1,34 @@
+--- a/litellm/litellm_core_utils/health_check_helpers.py
++++ b/litellm/litellm_core_utils/health_check_helpers.py
+@@ -115,6 +115,20 @@ class HealthCheckHelpers:
+         return await litellm.acompletion(**model_params)
+ 
+     @staticmethod
++    def _responses_health_check_input(prompt: Optional[str], input: Optional[list]) -> list:
++        """
++        Responses API providers expect input items, not a plain string.
++
++        LiteLLM's /health/test_connection supplies prompt="test from litellm".
++        Passing that through as a bare string breaks providers such as chatgpt/*.
++        """
++        if input and all(isinstance(item, dict) for item in input):
++            return input
++
++        text = prompt or ("\n".join(input) if input else "test")
++        return [{"role": "user", "content": [{"type": "input_text", "text": text}]}]
++
++    @staticmethod
+     def get_mode_handlers(
+         model: str,
+         custom_llm_provider: str,
+@@ -203,7 +217,9 @@ class HealthCheckHelpers:
+             ),
+             "responses": lambda: litellm.aresponses(
+                 **_filter_model_params(model_params=model_params),
+-                input=prompt or "test",
++                input=HealthCheckHelpers._responses_health_check_input(
++                    prompt=prompt, input=input
++                ),
+             ),
+             "ocr": lambda: litellm.aocr(
+                 **_filter_model_params(model_params=model_params),

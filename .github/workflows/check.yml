@@ -1,0 +1,22 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  flake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Evaluate flake
+        run: nix flake check --no-build
+      - name: Check formatting
+        run: nix build .#checks.x86_64-linux.formatting --no-link --log-format bar-with-logs
+      - name: Build package
+        run: nix build .#litellm-nix --no-link --log-format bar-with-logs
+      - name: Run VM test
+        run: nix build .#checks.x86_64-linux.litellm-vm --no-link --log-format bar-with-logs

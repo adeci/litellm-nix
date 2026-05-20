@@ -1,0 +1,9 @@
+--- a/src/prisma/generator/generator.py
++++ b/src/prisma/generator/generator.py
+@@ -235 +235,6 @@ class PrismaPythonGenerator(BaseGenerator):
+             copy_tree(BASE_PACKAGE_DIR, rootdir)
++            for current_root, dirs, files in os.walk(rootdir):
++                os.chmod(current_root, os.stat(current_root).st_mode | 0o700)
++                for name in files:
++                    path = os.path.join(current_root, name)
++                    os.chmod(path, os.stat(path).st_mode | 0o600)

@@ -1,0 +1,72 @@
+--- a/litellm-proxy-extras/litellm_proxy_extras/utils.py
++++ b/litellm-proxy-extras/litellm_proxy_extras/utils.py
+@@ -3,6 +3,7 @@
+ import random
+ import re
+ import shutil
++import stat
+ import subprocess
+ import tempfile
+ import time
+@@ -79,6 +80,28 @@
+
+ class ProxyExtrasDBManager:
+     @staticmethod
++    def _ensure_writable(path: str) -> None:
++        if not os.path.exists(path):
++            return
++        for root, dirs, files in os.walk(path):
++            for d in dirs:
++                p = os.path.join(root, d)
++                try:
++                    os.chmod(p, os.stat(p).st_mode | stat.S_IWUSR | stat.S_IXUSR)
++                except OSError:
++                    pass
++            for f in files:
++                p = os.path.join(root, f)
++                try:
++                    os.chmod(p, os.stat(p).st_mode | stat.S_IWUSR)
++                except OSError:
++                    pass
++        try:
++            os.chmod(path, os.stat(path).st_mode | stat.S_IWUSR | stat.S_IXUSR)
++        except OSError:
++            pass
++
++    @staticmethod
+     def _get_prisma_dir() -> str:
+         """
+         Get the path to the migrations directory
+@@ -90,17 +113,29 @@
+         if custom_migrations_dir:
+             # If migrations_dir exists, copy contents
+             if os.path.exists(custom_migrations_dir):
++                ProxyExtrasDBManager._ensure_writable(custom_migrations_dir)
+                 # Copy contents instead of directory itself
+                 for item in os.listdir(pkg_migrations_dir):
+                     src_path = os.path.join(pkg_migrations_dir, item)
+                     dst_path = os.path.join(custom_migrations_dir, item)
+                     if os.path.isdir(src_path):
+-                        shutil.copytree(src_path, dst_path, dirs_exist_ok=True)
++                        shutil.copytree(
++                            src_path,
++                            dst_path,
++                            dirs_exist_ok=True,
++                            copy_function=shutil.copyfile,
++                        )
+                     else:
+-                        shutil.copy2(src_path, dst_path)
++                        shutil.copyfile(src_path, dst_path)
++                ProxyExtrasDBManager._ensure_writable(custom_migrations_dir)
+             else:
+                 # If directory doesn't exist, create it and copy everything
+-                shutil.copytree(pkg_migrations_dir, custom_migrations_dir)
++                shutil.copytree(
++                    pkg_migrations_dir,
++                    custom_migrations_dir,
++                    copy_function=shutil.copyfile,
++                )
++                ProxyExtrasDBManager._ensure_writable(custom_migrations_dir)
+             return custom_migrations_dir
+
+         return pkg_migrations_dir
